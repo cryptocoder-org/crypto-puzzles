@@ -1,0 +1,10 @@
+bin/
+*.o
+*.out
+__pycache__/
+*.pyc
+.DS_Store
+gsmg_gpu
+p2g_aes_gpu
+blm_bip39_gpu
+arweave_tiamat_gpu
