@@ -60,21 +60,35 @@ make CC=gcc
   --template "KwDiBf89Qg?bjEhKnhXJuH7LrciVrZi3qYjgd9M7rFU7Eps???Kc"
 ```
 
-## Verified Apple M5 Benchmarks (Worst-Case Full Sweeps)
+## Verified Apple M5 Benchmarks (Idle Machine, 3-Trial Medians)
 
-Measured end-to-end on an **Apple M5 (10 cores: 4P + 6E), 16 GiB unified memory, macOS 26.6.2, Apple Clang 17.0.0 (`-O3 -mcpu=native`)**, including `malloc`/`calloc`, baby-table generation, 64-way sharding, and full worst-case giant-step sweeps (zero early exit). Peak RAM accounts for `baby_flat` (16 B/entry) plus power-of-2 sharded hash tables (32 B/entry at 0.50 load factor) during Phase 2 before `baby_flat` is freed; worker contexts/buffers add ~3-4 MiB across 10 threads.
+Measured end-to-end on an idle **Apple M5 (10 cores: 4P + 6E), 16 GiB unified memory, macOS 26.6.2, Apple Clang 17.0.0 (`-O3 -mcpu=native`)**, including `malloc`/`calloc`, baby-table generation, 64-way sharding, and full worst-case giant-step sweeps (zero early exit). Peak OS RSS measured via `/usr/bin/time -l` matches internal table accounting (`baby_flat` 16 B/entry + 64 shards at ~0.50 load factor 32 B/entry) within ~4-7 MiB.
 
-| Workload | Search Space | Actual EC Ops | Wall Time | Raw EC Rate | Peak Table RAM | Interval Coverage |
+| Workload | Search Space | Actual EC Ops | Median Time (3 runs) | Raw EC Rate | OS Peak RSS | Interval Coverage |
 |---|---|---:|---:|---:|---:|---:|
-| Interval `+/- 2^40` (`--bench`) | `2.20T` keys | `2,097,153` | `0.052s` | `40.19 M ops/s` | `48.0 MiB` | `42.14 T/s` |
-| Interval `+/- 2^44` (`--bench`) | `35.18T` keys | `8,388,609` | `0.202s` | `41.60 M ops/s` | `192.0 MiB` | `174.48 T/s` |
-| Interval `+/- 2^48` | `562.95T` keys | `33,554,433` | `0.701s` | **`47.88 M ops/s`** | `768.0 MiB` | `803.1 T/s` |
-| Interval `+/- 2^50` | `2.25Q` keys | `67,108,865` | `1.666s` | `40.29 M ops/s` | `1,536.0 MiB` | `1.35 Q/s` |
-| Interval `+/- 2^52` | `9.01Q` keys | `134,217,729` | `3.775s` | `35.55 M ops/s` | `3,072.0 MiB` | `2.39 Q/s` |
-| WIF 6 body slots (`--bench`) | `58^6 = 38.1B` | `585,336` | `0.026s` | `22.85 M ops/s` | `11.0 MiB` | `1.47 T/s` |
-| WIF 7 body slots (`--bench`, default) | `58^7 = 2.21T` | `11,706,720` | `0.644s` | `18.19 M ops/s` | `684.7 MiB` | `3.43 T/s` |
-| WIF 7 body slots (`--max-ram-mb 64`) | `58^7 = 2.21T` | `22,828,104` | `0.796s` | `28.66 M ops/s` | `11.0 MiB` | `2.77 T/s` |
-| WIF 8 body slots | `58^8 = 128.1T` | `33,949,488` | `1.342s` | `25.29 M ops/s` | `684.7 MiB` | `95.4 T/s` |
+| Interval `+/- 2^40` | `2.20T` keys | `2,097,153` | `0.056s` (`0.054-0.059s`) | `37.34 M ops/s` | `51.6 MiB` | `39.3 T/s` |
+| Interval `+/- 2^44` | `35.18T` keys | `8,388,609` | `0.180s` (`0.178-0.185s`) | **`46.60 M ops/s`** | `195.9 MiB` | `195.5 T/s` |
+| Interval `+/- 2^48` | `562.95T` keys | `33,554,433` | `0.875s` (`0.781-1.044s`) | `38.33 M ops/s` | `772.6 MiB` | `643.4 T/s` |
+| Interval `+/- 2^50` | `2.25Q` keys | `67,108,865` | `1.713s` (`1.709-1.977s`) | `39.17 M ops/s` | `1,540.3 MiB` | `1.31 Q/s` |
+| Interval `+/- 2^52` | `9.01Q` keys | `134,217,729` | `3.463s` (`3.456-4.057s`) | `38.76 M ops/s` | `3,076.3 MiB` | `2.60 Q/s` |
+| WIF 6 body slots | `58^6 = 38.1B` | `585,336` | `0.033s` (`0.031-0.033s`) | `17.79 M ops/s` | `15.0 MiB` | `1.15 T/s` |
+| WIF 7 body slots (default) | `58^7 = 2.21T` | `11,706,720` | `0.621s` (`0.614-0.714s`) | `18.87 M ops/s` | `691.1 MiB` | `3.56 T/s` |
+| WIF 7 body slots (`--max-ram-mb 64`) | `58^7 = 2.21T` | `22,828,104` | `0.827s` (`0.804-0.934s`) | `27.62 M ops/s` | `16.9 MiB` | `2.67 T/s` |
+| WIF 8 body slots | `58^8 = 128.1T` | `33,949,488` | `1.470s` (`1.448-1.515s`) | `23.09 M ops/s` | `691.5 MiB` | `87.1 T/s` |
+
+### Same-Machine M5 Baseline vs. `albertobsd/keyhunt`
+
+`albertobsd/keyhunt`'s default `secp256k1` target hardcodes x86-64 intrinsics (`_addcarry_u64`/`_umul128`, `-mssse3`, `sha256_sse`/`ripemd160_sse`) and does not compile on ARM64; only its `legacy` (`libgmp`) target compiles natively on macOS ARM64 (after wrapping `#include <linux/random.h>` in `#ifdef __linux__` in `gmp256k1/Random.cpp`). Measured on the exact same idle M5 (10 threads, sequential worst-case sweep, same target pubkey):
+
+| Exact Range Size | `arm64-bsgs` (Cold) | `keyhunt` legacy (Cold) | `keyhunt` (`-S` Warm Cache) | Speedup (Cold / Warm) |
+|---|---:|---:|---:|---:|
+| `2^41` (`2.20T`) | `0.056s` (`51.6 MiB`) | *Rejected (`range is small`)* | *Rejected* | N/A |
+| `2^45` (`35.18T`) | **`0.180s`** (`195.9 MiB`) | `2.771s` (`-k 1`, `23.7 MiB`) | `2.062s` (`-k 1`) | **15.4x** / **11.5x** |
+| `2^49` (`562.95T`) | **`0.875s`** (`772.6 MiB`) | `4.763s` (`-k 4`, `72.3 MiB`) | `2.089s` (`-k 4`) | **5.4x** / **2.4x** |
+| `2^51` (`2.25Q`) | **`1.713s`** (`1,540 MiB`) | `12.162s` (`-k 4`, `72.2 MiB`) | *-* | **7.1x** cold |
+| `2^53` (`9.01Q`) | **`3.463s`** (`3,076 MiB`) | `18.872s` (`-k 16`, `258 MiB`) | `9.320s` (`-k 16`) | **5.4x** / **2.7x** |
+
+`keyhunt` wins decisively on memory footprint (using 8x to 21x less RAM via 3-tier Bloom filters) and supports multi-pubkey lists and disk-cached tables; `arm64-bsgs` wins on raw ARM64 wall-clock speed (5.4x to 15.4x cold, 2.4x to 11.5x warm) and adds small ranges (`< 2^44`), arbitrary strided BSGS, and split-position WIF recovery.
 
 ## Understanding the Benchmark Metrics
 

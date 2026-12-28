@@ -76,7 +76,7 @@ make selftest ARCH=sm_89
 ```
 
 ### 4. Build & Certify the Native Apple Silicon (ARM64) `secp256k1` BSGS Engine
-When a puzzle exposes its public key, run our zero-OpenSSL ARM64 Baby-Step Giant-Step + split-position WIF solver locally (48.2 M EC-ops/sec on Apple M5, `+/- 2^48` in 0.70s, 8-slot WIFs in 1.36s):
+When a puzzle exposes its public key, run our zero-OpenSSL ARM64 Baby-Step Giant-Step + split-position WIF solver locally (46.6 M EC-ops/sec 3-trial median on idle Apple M5, `+/- 2^44` in 0.18s, `+/- 2^48` in 0.88s, 8-slot WIFs in 1.47s; 5.4x to 15.4x faster cold-to-cold than native `keyhunt` legacy on the same M5):
 
 ```bash
 make selftest-arm64
