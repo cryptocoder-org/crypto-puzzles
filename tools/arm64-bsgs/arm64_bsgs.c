@@ -14,12 +14,14 @@
  *   3. x-only negation symmetry halving baby-table memory and search operations
  *      for signed intervals [-W, +W] and arbitrary non-zero strides.
  *   4. 64-way sharded open-addressing hash table with Shift-Mixed Fibonacci
- *      hashing, lock-free dynamic shard growth (immune to skewed-key hangs),
- *      and unlimited collision probing (zero silent truncation).
- *   5. Exact 280-bit split-position Base58Check compressed-WIF BSGS solver
- *      supporting any subset of unknown '?' slots (including pos 0 K/L
- *      restriction and exact carry bounds for trailing checksum slots 45..51),
- *      with zero scalar multiplications in both outer and inner loops.
+ *      hashing, thread-partitioned dynamic shard growth (immune to skewed-key
+ *      hangs while respecting --max-ram-mb), and unlimited collision probing
+ *      (zero silent truncation).
+ *   5. Exact 264-bit split-position Base58Check compressed-WIF BSGS solver
+ *      (held in 320-bit integers) supporting any subset of unknown '?' slots
+ *      (including pos 0 K/L restriction and exact carry bounds for trailing
+ *      checksum slots 45..51), with zero scalar multiplications in both outer
+ *      and inner worker loops.
  *   6. Self-contained C99 SHA-256 (zero OpenSSL dependency; links only
  *      libsecp256k1 + pthreads). Every match is independently re-verified via
  *      libsecp256k1 before acceptance.
@@ -763,14 +765,19 @@ static int mkdir_parents_0700(const char *filepath) {
     char *last_slash = strrchr(buf, '/');
     if (!last_slash || last_slash == buf) return 0;
     *last_slash = '\0';
+    struct stat st;
     for (char *p = buf + 1; *p; p++) {
         if (*p == '/') {
             *p = '\0';
-            if (mkdir(buf, 0700) != 0 && errno != EEXIST) return -1;
+            if (!(stat(buf, &st) == 0 && S_ISDIR(st.st_mode))) {
+                if (mkdir(buf, 0700) != 0 && errno != EEXIST) return -1;
+            }
             *p = '/';
         }
     }
-    if (mkdir(buf, 0700) != 0 && errno != EEXIST) return -1;
+    if (!(stat(buf, &st) == 0 && S_ISDIR(st.st_mode))) {
+        if (mkdir(buf, 0700) != 0 && errno != EEXIST) return -1;
+    }
     return 0;
 }
 
@@ -821,9 +828,12 @@ static int emit_match(const u256 *d, const uint8_t pub33[33], const char *out_pa
         return -1;
     }
     int err = 0;
-    if (fchmod(fd, 0600) != 0) err = 1;
+    struct stat st;
+    if (fstat(fd, &st) == 0 && S_ISREG(st.st_mode)) {
+        if (fchmod(fd, 0600) != 0) err = 1;
+    }
     if (!err && write_all_fd(fd, msg, (size_t)n) != 0) err = 1;
-    if (!err && fsync(fd) != 0) err = 1;
+    if (!err && S_ISREG(st.st_mode) && fsync(fd) != 0) err = 1;
     if (close(fd) != 0) err = 1;
     if (err) {
         fprintf(stderr, "ERROR: failed to durably write match to %s: %s\n", out_path, strerror(errno));
@@ -853,7 +863,9 @@ typedef struct {
 
 typedef struct {
     ht_shard shards[NUM_SHARDS];
-    uint64_t peak_bytes;
+    uint64_t max_ram_bytes;
+    _Atomic uint64_t cur_bytes;
+    _Atomic uint64_t peak_bytes;
 } sharded_ht;
 
 static inline uint64_t norm_key(uint64_t k) { return k ? k : 1ULL; }
@@ -915,7 +927,9 @@ static int ht_init(sharded_ht *ht, uint64_t total_items, uint64_t max_ram_bytes)
         ht->shards[s].count = 0;
         ht->shards[s].shift = 64U - lg;
     }
-    ht->peak_bytes = needed;
+    ht->max_ram_bytes = max_ram_bytes;
+    atomic_store(&ht->cur_bytes, needed);
+    atomic_store(&ht->peak_bytes, needed);
     return 1;
 }
 
@@ -926,13 +940,32 @@ static void ht_free(sharded_ht *ht) {
     }
 }
 
-static int ht_grow_shard(ht_shard *sh) {
+static void ht_record_peak(sharded_ht *ht, uint64_t val) {
+    uint64_t prev = atomic_load_explicit(&ht->peak_bytes, memory_order_relaxed);
+    while (val > prev &&
+           !atomic_compare_exchange_weak_explicit(&ht->peak_bytes, &prev, val,
+                                                  memory_order_relaxed, memory_order_relaxed)) {
+    }
+}
+
+static int ht_grow_shard(sharded_ht *ht, ht_shard *sh) {
     if (sh->cap >= (1ULL << 32)) return 0;
+    uint64_t old_bytes = sh->cap * sizeof(ht_entry);
     uint64_t new_cap = sh->cap << 1;
+    uint64_t new_bytes = new_cap * sizeof(ht_entry);
+    uint64_t transient = atomic_fetch_add_explicit(&ht->cur_bytes, new_bytes, memory_order_relaxed) + new_bytes;
+    if (ht->max_ram_bytes && transient > ht->max_ram_bytes) {
+        atomic_fetch_sub_explicit(&ht->cur_bytes, new_bytes, memory_order_relaxed);
+        return 0;
+    }
+    ht_record_peak(ht, transient);
     uint64_t new_mask = new_cap - 1;
     uint32_t new_shift = 64U - calc_log2_pow2(new_cap);
     ht_entry *narr = (ht_entry *)calloc((size_t)new_cap, sizeof(ht_entry));
-    if (!narr) return 0;
+    if (!narr) {
+        atomic_fetch_sub_explicit(&ht->cur_bytes, new_bytes, memory_order_relaxed);
+        return 0;
+    }
     for (uint64_t i = 0; i < sh->cap; i++) {
         uint64_t k = sh->entries[i].key;
         if (k != 0) {
@@ -942,6 +975,7 @@ static int ht_grow_shard(ht_shard *sh) {
         }
     }
     free(sh->entries);
+    atomic_fetch_sub_explicit(&ht->cur_bytes, old_bytes, memory_order_relaxed);
     sh->entries = narr;
     sh->cap = new_cap;
     sh->mask = new_mask;
@@ -949,10 +983,10 @@ static int ht_grow_shard(ht_shard *sh) {
     return 1;
 }
 
-/* Lock-free within shard owner thread; grows shard dynamically before 75% load. */
-static inline int ht_insert_shard(ht_shard *sh, uint64_t key, uint64_t val) {
+/* Thread-partitioned within shard owner; grows shard dynamically before 75% load. */
+static inline int ht_insert_shard(sharded_ht *ht, ht_shard *sh, uint64_t key, uint64_t val) {
     if ((sh->count + 1) * 4ULL >= sh->cap * 3ULL) {
-        if (!ht_grow_shard(sh)) return 0;
+        if (!ht_grow_shard(ht, sh)) return 0;
     }
     uint64_t m = sh->mask;
     uint64_t idx = ht_slot(key, sh->shift, m);
@@ -1068,7 +1102,7 @@ static void *worker_insert_shards(void *arg) {
         uint64_t k = flat[j].key;
         uint32_t s = key_shard(k);
         if ((int)(s % (uint32_t)nt) == tid) {
-            if (!ht_insert_shard(&ctx->ht->shards[s], k, flat[j].val)) {
+            if (!ht_insert_shard(ctx->ht, &ctx->ht->shards[s], k, flat[j].val)) {
                 atomic_store(ctx->oom_flag, 1);
                 return NULL;
             }
@@ -1090,6 +1124,7 @@ static int linear_probe_cb(uint64_t j, void *udata) {
             ? ((__int128)u->c_gi + (__int128)j)
             : ((__int128)u->c_gi - (__int128)j);
         __int128 x_cand = u_cand - (__int128)ctx->W;
+        if (x_cand < -(__int128)ctx->W || x_cand > (__int128)ctx->W) continue;
         u256 d_cand, xs;
         uint64_t ax = (x_cand >= 0) ? (uint64_t)x_cand : (uint64_t)(-x_cand);
         sc_mul_u64(&xs, &ctx->stride, ax);
@@ -1210,8 +1245,9 @@ static int run_bsgs_linear(const uint8_t target_pub33[33], const u256 *k0_in, co
         return -1;
     }
 
-    /* Safe ceiling division avoiding uint64_t overflow */
-    uint64_t total_giants = (W / m) + ((W % m) ? 1ULL : 0ULL) + 1ULL;
+    /* Exact ceiling division: giant windows [2*gi*m, (2*gi+2)*m] cover [0, 2W] */
+    uint64_t total_giants = (W / m) + ((W % m) ? 1ULL : 0ULL);
+    if (total_giants < 1) total_giants = 1;
 
     pt_aff SG;
     pt_scalar_mul(&SG, &SECP_G, &stride);
@@ -1279,39 +1315,58 @@ static int run_bsgs_linear(const uint8_t target_pub33[33], const u256 *k0_in, co
     }
 
     /* Phase 1: Parallel baby-step EC generation */
-    for (int t = 0; t < nthreads; t++) pthread_create(&th[t], NULL, worker_baby_linear, &ctxs[t]);
-    for (int t = 0; t < nthreads; t++) pthread_join(th[t], NULL);
+    int created = 0;
+    for (int t = 0; t < nthreads; t++) {
+        if (pthread_create(&th[t], NULL, worker_baby_linear, &ctxs[t]) != 0) {
+            atomic_store(&oom_flag, 1);
+            break;
+        }
+        created++;
+    }
+    for (int t = 0; t < created; t++) pthread_join(th[t], NULL);
 
     if (atomic_load(&oom_flag)) {
-        fprintf(stderr, "ERROR: out of memory in baby worker\n");
-        free(th); free(ctxs); free(baby_flat); ht_free(&ht);
+        fprintf(stderr, "ERROR: worker launch or allocation failed in baby phase\n");
+        free(th); free(ctxs); free(baby_flat); ht_free(&ht); pthread_mutex_destroy(&found_mtx);
         return -1;
     }
 
-    /* Phase 2: Lock-free parallel shard insertion */
-    for (int t = 0; t < nthreads; t++) pthread_create(&th[t], NULL, worker_insert_shards, &ctxs[t]);
-    for (int t = 0; t < nthreads; t++) pthread_join(th[t], NULL);
+    /* Phase 2: Thread-partitioned parallel shard insertion */
+    created = 0;
+    for (int t = 0; t < nthreads; t++) {
+        if (pthread_create(&th[t], NULL, worker_insert_shards, &ctxs[t]) != 0) {
+            atomic_store(&oom_flag, 1);
+            break;
+        }
+        created++;
+    }
+    for (int t = 0; t < created; t++) pthread_join(th[t], NULL);
 
-    uint64_t ht_bytes_after = 0;
-    for (int s = 0; s < NUM_SHARDS; s++) ht_bytes_after += ht.shards[s].cap * sizeof(ht_entry);
-    uint64_t peak_bytes = baby_bytes + ht_bytes_after;
+    uint64_t peak_bytes = baby_bytes + atomic_load(&ht.peak_bytes);
 
     free(baby_flat);
     baby_flat = NULL;
 
     if (atomic_load(&oom_flag)) {
-        fprintf(stderr, "ERROR: out of memory growing hash shard\n");
-        free(th); free(ctxs); ht_free(&ht);
+        fprintf(stderr, "ERROR: out of memory or --max-ram-mb exceeded growing hash shard\n");
+        free(th); free(ctxs); ht_free(&ht); pthread_mutex_destroy(&found_mtx);
         return -1;
     }
 
     /* Phase 3: Parallel giant-step probing */
-    for (int t = 0; t < nthreads; t++) pthread_create(&th[t], NULL, worker_giant_linear, &ctxs[t]);
-    for (int t = 0; t < nthreads; t++) pthread_join(th[t], NULL);
+    created = 0;
+    for (int t = 0; t < nthreads; t++) {
+        if (pthread_create(&th[t], NULL, worker_giant_linear, &ctxs[t]) != 0) {
+            atomic_store(&oom_flag, 1);
+            break;
+        }
+        created++;
+    }
+    for (int t = 0; t < created; t++) pthread_join(th[t], NULL);
 
     if (atomic_load(&oom_flag)) {
-        fprintf(stderr, "ERROR: out of memory in giant worker\n");
-        free(th); free(ctxs); ht_free(&ht);
+        fprintf(stderr, "ERROR: worker launch or allocation failed in giant phase\n");
+        free(th); free(ctxs); ht_free(&ht); pthread_mutex_destroy(&found_mtx);
         return -1;
     }
 
@@ -1334,13 +1389,13 @@ static int run_bsgs_linear(const uint8_t target_pub33[33], const u256 *k0_in, co
 }
 
 /* ============================================================================
- * 8. Mode 3: Exact 280-bit Split-Position Base58Check WIF BSGS
+ * 8. Mode 3: Exact 264-bit Split-Position Base58Check WIF BSGS (u320 storage)
  *    - Pos 0 restricted to {'K' (18), 'L' (19)} (all valid compressed WIFs)
  *    - Trailing slots 45..51 (< 2^40 weight) handled via exact carry kappa in
  *      [0, kappa_max] (<= 4) -> ZERO duplicate-quotient hash collisions &
  *      ZERO wasted 58x work on checksum slots!
  *    - Precomputed per-slot digit points -> ZERO pt_scalar_mul in outer OR
- *      inner loops!
+ *      inner worker loops!
  * ============================================================================ */
 
 static void u320_zero(u320 *a) { memset(a, 0, sizeof(*a)); }
@@ -1437,12 +1492,11 @@ typedef struct {
     pt_aff P_N0;
 
     u320 pow58[52];
-    /* Precomputed per-slot, per-value-index (0..nvals-1) exact quotient/rem/point */
-    u320 Q_A_dig[MAX_HI_HALF][58];
+    /* Precomputed per-slot, per-value-index (0..nvals-1) remainder and point
+     * (active side <= 27.2 KiB per worker phase; 18.1 KiB for 4-slot half). */
     uint64_t r_A_dig[MAX_HI_HALF][58];
     pt_aff P_A_dig[MAX_HI_HALF][58];
 
-    u320 Q_B_dig[MAX_HI_HALF][58];
     uint64_t r_B_dig[MAX_HI_HALF][58];
     pt_aff P_B_neg_dig[MAX_HI_HALF][58];
 
@@ -1576,7 +1630,7 @@ static void *worker_insert_wif_shards(void *arg) {
         uint64_t k = flat[j].key;
         uint32_t s = key_shard(k);
         if ((int)(s % (uint32_t)nt) == tid) {
-            if (!ht_insert_shard(&ctx->ht->shards[s], k, flat[j].val)) {
+            if (!ht_insert_shard(ctx->ht, &ctx->ht->shards[s], k, flat[j].val)) {
                 atomic_store(ctx->oom_flag, 1);
                 return NULL;
             }
@@ -1839,6 +1893,7 @@ static int run_bsgs_wif(const uint8_t target_pub33[33], const char *tmpl, int nt
     uint64_t max_ram_bytes = max_ram_mb * 1024ULL * 1024ULL;
 
     int best_nA = -1;
+    int hit_hard_cap = 0;
     double best_cost = 1e300;
     uint64_t best_totA = 0, best_totB = 0;
 
@@ -1848,7 +1903,7 @@ static int run_bsgs_wif(const uint8_t target_pub33[33], const char *tmpl, int nt
         __uint128_t tA = 1, tB = 1;
         for (int i = 0; i < cand_nA; i++) tA *= (hi_unk[i] == 0) ? 2ULL : 58ULL;
         for (int i = 0; i < cand_nB; i++) tB *= (hi_unk[cand_nA + i] == 0) ? 2ULL : 58ULL;
-        if (tA > (1ULL << 27)) continue;
+        if (tA > (1ULL << 27)) { hit_hard_cap = 1; continue; }
         uint64_t est = (uint64_t)tA * sizeof(ht_entry) + ht_estimate_bytes((uint64_t)tA);
         if (max_ram_bytes && est > max_ram_bytes) continue;
         double cost = (double)tA + (double)(kappa_max + 1ULL) * (double)tB;
@@ -1861,8 +1916,13 @@ static int run_bsgs_wif(const uint8_t target_pub33[33], const char *tmpl, int nt
     }
 
     if (best_nA < 0) {
-        fprintf(stderr, "ERROR: WIF template has %d unknown slots in 0..44; baby table exceeds --max-ram-mb %llu\n",
-                n_hi, (unsigned long long)max_ram_mb);
+        if (hit_hard_cap) {
+            fprintf(stderr, "ERROR: WIF template has %d unknown slots in 0..44; baby table exceeds 2^27 entry cap or --max-ram-mb %llu\n",
+                    n_hi, (unsigned long long)max_ram_mb);
+        } else {
+            fprintf(stderr, "ERROR: WIF template has %d unknown slots in 0..44; baby table exceeds --max-ram-mb %llu\n",
+                    n_hi, (unsigned long long)max_ram_mb);
+        }
         return -1;
     }
 
@@ -1933,22 +1993,22 @@ static int run_bsgs_wif(const uint8_t target_pub33[33], const char *tmpl, int nt
     for (int t = 0; t < base->nA; t++) {
         int p = base->posA[t];
         for (int vi = 0; vi < base->nvalsA[t]; vi++) {
-            u320 prod;
+            u320 prod, q_dig;
             u320_mul_u64(&prod, &pow58[51 - p], base->valsA[t][vi]);
-            u320_shr40(&base->Q_A_dig[t][vi], &base->r_A_dig[t][vi], &prod);
+            u320_shr40(&q_dig, &base->r_A_dig[t][vi], &prod);
             u256 qm;
-            u320_quot_mod_n(&qm, &base->Q_A_dig[t][vi]);
+            u320_quot_mod_n(&qm, &q_dig);
             pt_scalar_mul(&base->P_A_dig[t][vi], &SECP_G, &qm);
         }
     }
     for (int t = 0; t < base->nB; t++) {
         int p = base->posB[t];
         for (int vi = 0; vi < base->nvalsB[t]; vi++) {
-            u320 prod;
+            u320 prod, q_dig;
             u320_mul_u64(&prod, &pow58[51 - p], base->valsB[t][vi]);
-            u320_shr40(&base->Q_B_dig[t][vi], &base->r_B_dig[t][vi], &prod);
+            u320_shr40(&q_dig, &base->r_B_dig[t][vi], &prod);
             u256 qm;
-            u320_quot_mod_n(&qm, &base->Q_B_dig[t][vi]);
+            u320_quot_mod_n(&qm, &q_dig);
             pt_aff pos_pt;
             pt_scalar_mul(&pos_pt, &SECP_G, &qm);
             pt_aff_neg(&base->P_B_neg_dig[t][vi], &pos_pt);
@@ -2016,37 +2076,56 @@ static int run_bsgs_wif(const uint8_t target_pub33[33], const char *tmpl, int nt
         ctxs[t].tid = t;
     }
 
-    for (int t = 0; t < nthreads; t++) pthread_create(&th[t], NULL, worker_baby_wif, &ctxs[t]);
-    for (int t = 0; t < nthreads; t++) pthread_join(th[t], NULL);
+    int created = 0;
+    for (int t = 0; t < nthreads; t++) {
+        if (pthread_create(&th[t], NULL, worker_baby_wif, &ctxs[t]) != 0) {
+            atomic_store(&oom_flag, 1);
+            break;
+        }
+        created++;
+    }
+    for (int t = 0; t < created; t++) pthread_join(th[t], NULL);
 
     if (atomic_load(&oom_flag)) {
-        fprintf(stderr, "ERROR: out of memory in WIF baby worker\n");
-        free(th); free(ctxs); free(baby_flat); ht_free(&ht); free(base);
+        fprintf(stderr, "ERROR: worker launch or allocation failed in WIF baby phase\n");
+        free(th); free(ctxs); free(baby_flat); ht_free(&ht); free(base); pthread_mutex_destroy(&found_mtx);
         return -1;
     }
 
-    for (int t = 0; t < nthreads; t++) pthread_create(&th[t], NULL, worker_insert_wif_shards, &ctxs[t]);
-    for (int t = 0; t < nthreads; t++) pthread_join(th[t], NULL);
+    created = 0;
+    for (int t = 0; t < nthreads; t++) {
+        if (pthread_create(&th[t], NULL, worker_insert_wif_shards, &ctxs[t]) != 0) {
+            atomic_store(&oom_flag, 1);
+            break;
+        }
+        created++;
+    }
+    for (int t = 0; t < created; t++) pthread_join(th[t], NULL);
 
-    uint64_t ht_bytes_after = 0;
-    for (int s = 0; s < NUM_SHARDS; s++) ht_bytes_after += ht.shards[s].cap * sizeof(ht_entry);
-    uint64_t peak_bytes = baby_bytes + ht_bytes_after;
+    uint64_t peak_bytes = baby_bytes + atomic_load(&ht.peak_bytes);
 
     free(baby_flat);
     baby_flat = NULL;
 
     if (atomic_load(&oom_flag)) {
-        fprintf(stderr, "ERROR: out of memory growing WIF hash shard\n");
-        free(th); free(ctxs); ht_free(&ht); free(base);
+        fprintf(stderr, "ERROR: out of memory or --max-ram-mb exceeded growing WIF hash shard\n");
+        free(th); free(ctxs); ht_free(&ht); free(base); pthread_mutex_destroy(&found_mtx);
         return -1;
     }
 
-    for (int t = 0; t < nthreads; t++) pthread_create(&th[t], NULL, worker_giant_wif, &ctxs[t]);
-    for (int t = 0; t < nthreads; t++) pthread_join(th[t], NULL);
+    created = 0;
+    for (int t = 0; t < nthreads; t++) {
+        if (pthread_create(&th[t], NULL, worker_giant_wif, &ctxs[t]) != 0) {
+            atomic_store(&oom_flag, 1);
+            break;
+        }
+        created++;
+    }
+    for (int t = 0; t < created; t++) pthread_join(th[t], NULL);
 
     if (atomic_load(&oom_flag)) {
-        fprintf(stderr, "ERROR: out of memory in WIF giant worker\n");
-        free(th); free(ctxs); ht_free(&ht); free(base);
+        fprintf(stderr, "ERROR: worker launch or allocation failed in WIF giant phase\n");
+        free(th); free(ctxs); ht_free(&ht); free(base); pthread_mutex_destroy(&found_mtx);
         return -1;
     }
 
@@ -2086,8 +2165,10 @@ static int parse_u64_strict(const char *s, uint64_t *out) {
 }
 
 /*
- * Parse arbitrary-length hex (0x... or 64-char bare hex) OR arbitrary-length
- * decimal integer into canonical scalar in [0, SECP_N - 1].
+ * Parse arbitrary-length hexadecimal (0x... prefix, or bare 64-char hex that
+ * contains [a-fA-F] or leading '0') OR arbitrary-length decimal integer into
+ * canonical scalar in [0, SECP_N - 1]. Canonical 64-digit decimal integers
+ * (starting with '1'..'9' and containing only '0'..'9') are parsed as base 10.
  */
 static int parse_scalar_mod_n(u256 *out, const char *s) {
     if (!s || !*s) return 0;
@@ -2095,38 +2176,36 @@ static int parse_scalar_mod_n(u256 *out, const char *s) {
     if (strncmp(s, "0x", 2) == 0 || strncmp(s, "0X", 2) == 0) {
         is_hex = 1;
         s += 2;
+        if (!*s) return 0;
     } else if (strlen(s) == 64) {
-        int all_hex = 1;
+        int all_hex = 1, has_alpha = 0;
         for (size_t i = 0; i < 64; i++) {
-            if (hex_val(s[i]) < 0) { all_hex = 0; break; }
+            int hv = hex_val(s[i]);
+            if (hv < 0) { all_hex = 0; break; }
+            if (hv >= 10) has_alpha = 1;
         }
-        if (all_hex) is_hex = 1;
+        if (all_hex && (has_alpha || s[0] == '0')) is_hex = 1;
     }
 
+    u256 acc = {{0, 0, 0, 0}};
     if (is_hex) {
-        size_t len = strlen(s);
-        if (len == 0 || len > 64) return 0;
-        char padded[65];
-        memset(padded, '0', 64 - len);
-        memcpy(padded + (64 - len), s, len);
-        padded[64] = '\0';
-        uint8_t be[32];
-        if (!hex_to_bytes(be, 32, padded)) return 0;
-        u256_from_be32(out, be);
-        sc_reduce(out);
+        for (const char *p = s; *p; p++) {
+            int hv = hex_val(*p);
+            if (hv < 0) return 0;
+            sc_mul_u64(&acc, &acc, 16ULL);
+            u256 dig = {{(uint64_t)hv, 0, 0, 0}};
+            sc_add(&acc, &acc, &dig);
+        }
+        *out = acc;
         return 1;
     }
 
-    /* Arbitrary-length decimal reduced mod SECP_N */
-    u256 acc = {{0, 0, 0, 0}};
-    u256 ten = {{10, 0, 0, 0}};
     for (const char *p = s; *p; p++) {
         if (*p < '0' || *p > '9') return 0;
         sc_mul_u64(&acc, &acc, 10ULL);
         u256 dig = {{(uint64_t)(*p - '0'), 0, 0, 0}};
         sc_add(&acc, &acc, &dig);
     }
-    (void)ten;
     *out = acc;
     return 1;
 }
@@ -2239,7 +2318,7 @@ static int run_selftest(int nthreads, uint64_t max_ram_mb) {
         /* Insert 512 identical keys into a 64-slot shard -> forces multiple 2x grows */
         uint64_t expected_sum = 0;
         for (uint64_t i = 1; i <= 512; i++) {
-            if (!ht_insert_shard(&ht.shards[s], dup_key, i)) {
+            if (!ht_insert_shard(&ht, &ht.shards[s], dup_key, i)) {
                 fprintf(stderr, "FAIL Test 0c grow at i=%llu\n", (unsigned long long)i); ht_free(&ht); return 0;
             }
             expected_sum += i;
@@ -2254,7 +2333,7 @@ static int run_selftest(int nthreads, uint64_t max_ram_mb) {
         printf("[PASS] Test 0c: Hash table 512-way identical-key dynamic shard resize + unlimited probe\n");
     }
 
-    /* Test 0d: Strict scalar parser (short hex, 64-hex >= N, arbitrary decimal) */
+    /* Test 0d: Strict scalar & integer parsers (short/long hex, 64-digit decimal, >=N, invalid) */
     {
         u256 a, b;
         if (!parse_scalar_mod_n(&a, "0x100") || a.d[0] != 256 || a.d[1] || a.d[2] || a.d[3]) {
@@ -2263,15 +2342,29 @@ static int run_selftest(int nthreads, uint64_t max_ram_mb) {
         if (!parse_scalar_mod_n(&a, "0xff") || a.d[0] != 255) {
             fprintf(stderr, "FAIL Test 0d (0xff)\n"); return 0;
         }
+        /* Arbitrary-length >64-nibble hex: 0x + 64 zeros + "2a" == 42 */
+        if (!parse_scalar_mod_n(&a, "0x00000000000000000000000000000000000000000000000000000000000000002a") ||
+            a.d[0] != 42 || a.d[1] || a.d[2] || a.d[3]) {
+            fprintf(stderr, "FAIL Test 0d (>64-nibble 0x hex)\n"); return 0;
+        }
+        /* Canonical 64-digit decimal (10^63) must parse as base-10, NOT hex 16^63 */
+        const char *dec64 = "1000000000000000000000000000000000000000000000000000000000000000";
+        u256 exp10 = {{1, 0, 0, 0}};
+        for (int i = 0; i < 63; i++) sc_mul_u64(&exp10, &exp10, 10ULL);
+        if (!parse_scalar_mod_n(&a, dec64) || !u256_eq(&a, &exp10)) {
+            fprintf(stderr, "FAIL Test 0d (64-digit decimal misparsed as hex)\n"); return 0;
+        }
         /* N + 5 must reduce to 5 */
         if (!parse_scalar_mod_n(&a, "fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364146") ||
             a.d[0] != 5 || a.d[1] || a.d[2] || a.d[3]) {
             fprintf(stderr, "FAIL Test 0d (N+5 reduction)\n"); return 0;
         }
-        if (parse_scalar_mod_n(&b, "0xzzzz") || parse_scalar_mod_n(&b, "-5")) {
+        uint64_t uval = 0;
+        if (parse_scalar_mod_n(&b, "0x") || parse_scalar_mod_n(&b, "0xzzzz") || parse_scalar_mod_n(&b, "-5") ||
+            parse_u64_strict("-100", &uval) || parse_u64_strict("abc", &uval)) {
             fprintf(stderr, "FAIL Test 0d (invalid input accepted)\n"); return 0;
         }
-        printf("[PASS] Test 0d: Strict scalar parser (short hex, unreduced >=N, invalid rejection)\n");
+        printf("[PASS] Test 0d: Strict scalar/u64 parsers (0x short & >64-nibble hex, 64-digit decimal, >=N, negatives)\n");
     }
 
     u256 one = {{1, 0, 0, 0}}, d_rec;
@@ -2309,7 +2402,19 @@ static int run_selftest(int nthreads, uint64_t max_ram_mb) {
             !u256_eq(&d_rec, &d_3)) {
             fprintf(stderr, "FAIL Test 1 unreduced N+5 PoC\n"); return 0;
         }
-        printf("[PASS] Test 1: Interval exact edges (-W, -1, 0, +1, +W), mod-n wraparound & N+5 PoC\n");
+        /* Verify strict out-of-range x = +W + 1 returns NO_MATCH (0) */
+        u256 d_out, w_plus1 = {{W + 1, 0, 0, 0}};
+        sc_add(&d_out, &k0, &w_plus1);
+        uint8_t pub_out[33]; make_pub33(pub_out, &d_out);
+        if (run_bsgs_linear(pub_out, &k0, &one, W, nthreads, max_ram_mb, &d_rec, &dt, &mops, &ops, &peak) != 0) {
+            fprintf(stderr, "FAIL Test 1 out-of-range x=+W+1 matched\n"); return 0;
+        }
+        /* Verify stride == 0 is cleanly rejected (-1) without hanging */
+        u256 zero_sc = {{0, 0, 0, 0}};
+        if (run_bsgs_linear(pub3, &k_n5, &zero_sc, 1024, nthreads, max_ram_mb, &d_rec, &dt, &mops, &ops, &peak) != -1) {
+            fprintf(stderr, "FAIL Test 1 stride=0 not rejected\n"); return 0;
+        }
+        printf("[PASS] Test 1: Interval exact edges (-W..+W), strict +W+1 miss, mod-n wrap, N+5 & stride=0 guard\n");
     }
 
     /* Test 2: Strided BSGS (stride = 0x10000 = 65536, +/- 2^30) */
@@ -2393,6 +2498,35 @@ static int run_selftest(int nthreads, uint64_t max_ram_mb) {
         printf("[PASS] Test 3c: 6 high-weight WIF slots (pos 0 + 5 body slots, 2*58^5 = 1.31B WIFs) in %.4fs (%.2f M EC-ops/s)\n", dt, mops);
     }
 
+    /* Test 4: Pre-flight OOM guard (12 high '?' WIF) & durable mode-0600 --out write/error handling */
+    {
+        uint8_t pub1[33]; make_pub33(pub1, &one);
+        if (run_bsgs_wif(pub1, "KwDiBf89Qg????????????LrciVrZi3qYjgd9M7rFU73sVHnoWn1",
+                         nthreads, max_ram_mb, &d_rec, &dt, &mops, &ops, &peak) != -1) {
+            fprintf(stderr, "FAIL Test 4 (12-slot WIF RAM/cap guard)\n"); return 0;
+        }
+        char tmpdir[128], outpath[256], badpath[300];
+        snprintf(tmpdir, sizeof(tmpdir), "/tmp/arm64_bsgs_selftest_%ld", (long)getpid());
+        snprintf(outpath, sizeof(outpath), "%s/nested/match.txt", tmpdir);
+        snprintf(badpath, sizeof(badpath), "%s/impossible.txt", outpath);
+        if (emit_match(&one, pub1, outpath) != 0) {
+            fprintf(stderr, "FAIL Test 4 (emit_match nested write)\n"); return 0;
+        }
+        struct stat st;
+        if (stat(outpath, &st) != 0 || (st.st_mode & 0777) != 0600) {
+            fprintf(stderr, "FAIL Test 4 (emit_match mode != 0600)\n"); return 0;
+        }
+        /* Writing under a regular file path must fail cleanly (!= 0) */
+        if (emit_match(&one, pub1, badpath) == 0) {
+            fprintf(stderr, "FAIL Test 4 (emit_match error not caught)\n"); return 0;
+        }
+        unlink(outpath);
+        snprintf(badpath, sizeof(badpath), "%s/nested", tmpdir);
+        rmdir(badpath);
+        rmdir(tmpdir);
+        printf("[PASS] Test 4: 12-slot WIF RAM/cap pre-flight guard & durable mode-0600 --out write/error check\n");
+    }
+
     printf("=== ALL SELFTESTS PASSED 100%% ===\n");
     return 1;
 }
@@ -2471,7 +2605,7 @@ int main(int argc, char **argv) {
     const char *mode = NULL;
     const char *pubkey_hex = NULL;
     const char *base_str = NULL;
-    const char *stride_str = "1";
+    const char *stride_str = NULL;
     const char *wif_tmpl = NULL;
     const char *out_path = NULL;
     uint64_t width = (1ULL << 36);
@@ -2589,6 +2723,21 @@ int main(int argc, char **argv) {
             secp256k1_context_destroy(g_secp_ctx);
             return 2;
         }
+        if (wif_tmpl) {
+            fprintf(stderr, "ERROR: --template is only valid with --mode wif\n");
+            secp256k1_context_destroy(g_secp_ctx);
+            return 2;
+        }
+        if (strcmp(mode, "interval") == 0 && stride_str) {
+            fprintf(stderr, "ERROR: --stride is only valid with --mode stride\n");
+            secp256k1_context_destroy(g_secp_ctx);
+            return 2;
+        }
+        if (strcmp(mode, "stride") == 0 && !stride_str) {
+            fprintf(stderr, "ERROR: --mode stride requires --stride <hex_or_dec>\n");
+            secp256k1_context_destroy(g_secp_ctx);
+            return 2;
+        }
         u256 k0 = {{0}}, stride = {{1, 0, 0, 0}};
         if (!parse_scalar_mod_n(&k0, base_str)) {
             fprintf(stderr, "ERROR: invalid --base value '%s'\n", base_str);
@@ -2602,12 +2751,16 @@ int main(int argc, char **argv) {
                 return 2;
             }
         }
-        (void)width_set;
         res = run_bsgs_linear(pub33, &k0, &stride, width, nthreads, max_ram_mb,
                               &d_found, &dt, &mops, &ops, &peak);
     } else if (strcmp(mode, "wif") == 0) {
         if (!wif_tmpl) {
             fprintf(stderr, "ERROR: --mode wif requires --template <52_chars>\n");
+            secp256k1_context_destroy(g_secp_ctx);
+            return 2;
+        }
+        if (base_str || stride_str || width_set) {
+            fprintf(stderr, "ERROR: --base, --stride, and --width are not valid with --mode wif\n");
             secp256k1_context_destroy(g_secp_ctx);
             return 2;
         }
