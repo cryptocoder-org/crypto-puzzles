@@ -29,5 +29,6 @@ cd work/arweave-puzzle-3-and-10 && make && ./arweave_tiamat_gpu --selftest
 - [Arweave Puzzle #3 (1,000 AR) Dossier](https://cryptocoder.org/blog/arweave-puzzle-3-forensic-dossier/)
 - [Arweave Puzzle #10 (500 AR) Dossier](https://cryptocoder.org/blog/arweave-puzzle-10-forensic-dossier/)
 - [Arweave Puzzle #11 (1.0 ETH) Forensic Dossier](https://cryptocoder.org/blog/arweave-puzzle-11-forensic-dossier/)
+- [kTimesG's Phy Challenge (0.008 BTC) Public Forensic Audit](./phy-challenge-ktimesg/)
 - [Guntis Vitolins 10 ETH Solved Post-Mortem](https://cryptocoder.org/blog/guntis-vitolins-10-eth-challenge-solved/)
 - [How Mempool Sweeper Bots Steal Crypto Puzzles (and How to Claim Safely)](https://cryptocoder.org/blog/mempool-sweeper-bots-bitcoin-puzzle-defense/)

@@ -1,6 +1,6 @@
 # Open Crypto Puzzles Collection & CUDA Research Workbench
 
-The complete structured catalog of **51 tracked on-chain crypto puzzles** across Bitcoin, Ethereum, Arweave, and Litecoin, paired with our own audited **`work/`** folder containing certified CUDA GPU engines, zero-dependency Python verifiers, and primary-source forensic dossiers.
+The complete structured catalog of **56 tracked on-chain crypto puzzles** across Bitcoin, Ethereum, Arweave, and Litecoin, paired with our own audited **`work/`** folder containing certified CUDA GPU engines, zero-dependency Python verifiers, and primary-source forensic dossiers.
 
 Maintained by **[cryptocoder](https://cryptocoder.org)** | [Interactive Directory](https://cryptocoder.org/puzzles/directory/) | [Full Blog & Writeups](https://cryptocoder.org/blog/) | [RSS](https://cryptocoder.org/rss.xml) | [LLMs.txt](https://cryptocoder.org/llms.txt)
 
@@ -11,7 +11,7 @@ Maintained by **[cryptocoder](https://cryptocoder.org)** | [Interactive Director
 ```text
 crypto-puzzles/
 ├── catalog/
-│   ├── INDEX.md                      # Full 51-puzzle directory (21 Live Open, 18 Solved, 12 Watch/Dead-End)
+│   ├── INDEX.md                      # Full 56-puzzle directory (20 Live Open, 22 Solved, 14 Watch/Dead-End)
 │   └── puzzles.json                  # Machine-readable JSON dataset for agents and scripts
 ├── shared/
 │   ├── crypto_common.cuh             # Shared CUDA crypto primitives (SHA-256/512, MD5, RIPEMD-160, AES-256, PBKDF2, secp256k1)
@@ -24,6 +24,7 @@ crypto-puzzles/
     ├── arweave-puzzle-11/            # LIVE 1.0 ETH: reproducible PNG/chunk/alpha forensic audit (public measurements only)
     ├── gsmg-1.256-btc/               # LIVE 1.256 BTC: zero-blind-spot multi-target EvpKDF AES-256-CBC CUDA engine
     ├── path-to-greatness-ltc/        # LIVE 3.026 LTC: PKCS7 8x0x08 AES-256-CBC CUDA engine (625B checks)
+    ├── phy-challenge-ktimesg/        # LIVE 0.008 BTC: public BIP-137 / PNG / 136-post claim audit (public facts only)
     ├── blm-0.2-btc/                  # LIVE 0.201 BTC: 2-stage zero-warp-divergence BIP-39 12-word CUDA engine
     ├── guntis-10-eth-metamask/       # SOLVED DEC 2026: on-chain sweep receipt and Wayback metadata post-mortem
     └── sweeper-defense/              # Bitcoin #71 & Ethereum private-mempool claiming playbook
@@ -41,6 +42,7 @@ crypto-puzzles/
 | [`work/path-to-greatness-ltc/`](./work/path-to-greatness-ltc/) | Path to Greatness | **LIVE 3.026 LTC** | `p2g_aes_gpu.cu` (`--selftest`) | [Read Dossier](https://cryptocoder.org/blog/path-to-greatness-litecoin-puzzle-dossier/) |
 | [`work/arweave-puzzle-3-and-10/`](./work/arweave-puzzle-3-and-10/) | Arweave #3 & #10 | **LIVE 1,000 + 500 AR** | `arweave_tiamat_gpu.cu` (`--selftest`) | [AR #3](https://cryptocoder.org/blog/arweave-puzzle-3-forensic-dossier/) / [AR #10](https://cryptocoder.org/blog/arweave-puzzle-10-forensic-dossier/) |
 | [`work/arweave-puzzle-11/`](./work/arweave-puzzle-11/) | Arweave Puzzle #11 | **LIVE 1.0 ETH** | `verify_png_forensics.py` (public metrics only) | [Read Dossier](https://cryptocoder.org/blog/arweave-puzzle-11-forensic-dossier/) |
+| [`work/phy-challenge-ktimesg/`](./work/phy-challenge-ktimesg/) | kTimesG: Phy Challenge | **LIVE 0.008 BTC** | `verify_phy_public.py` (public claims & BIP-137 audit) | [Public Audit](./work/phy-challenge-ktimesg/) |
 | [`work/guntis-10-eth-metamask/`](./work/guntis-10-eth-metamask/) | Guntis Vitolins 10 ETH | **SOLVED DEC 2026** | On-chain sweep receipt & escrow lesson | [Read Post-Mortem](https://cryptocoder.org/blog/guntis-vitolins-10-eth-challenge-solved/) |
 | [`work/sweeper-defense/`](./work/sweeper-defense/) | Mempool Sweeper Defense | **GUIDE (BTC #71)** | Private relay & claiming checklist | [Read Defense Guide](https://cryptocoder.org/blog/mempool-sweeper-bots-bitcoin-puzzle-defense/) |
 
