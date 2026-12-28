@@ -56,7 +56,7 @@ def check_arweave(address: str) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Verify live on-chain escrow balances before GPU runs.")
-    parser.add_argument("--all-open", action="store_true", help="Check all 21 open puzzles instead of worked-on bench")
+    parser.add_argument("--all-open", action="store_true", help="Check all open puzzles instead of worked-on bench")
     args = parser.parse_args()
 
     with open(CATALOG_PATH, "r", encoding="utf-8") as f:

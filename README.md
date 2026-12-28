@@ -1,6 +1,6 @@
 # Open Crypto Puzzles Collection & CUDA Research Workbench
 
-The complete structured catalog of **56 tracked on-chain crypto puzzles** across Bitcoin, Ethereum, Arweave, and Litecoin, paired with our own audited **`work/`** folder containing certified CUDA GPU engines, zero-dependency Python verifiers, and primary-source forensic dossiers.
+The complete structured catalog of **70 tracked on-chain crypto puzzles** across Bitcoin, Ethereum, Arweave, and Litecoin, paired with our own audited **`work/`** folder containing certified CUDA GPU engines, zero-dependency Python verifiers, and primary-source forensic dossiers.
 
 Maintained by **[cryptocoder](https://cryptocoder.org)** | [Interactive Directory](https://cryptocoder.org/puzzles/directory/) | [Full Blog & Writeups](https://cryptocoder.org/blog/) | [RSS](https://cryptocoder.org/rss.xml) | [LLMs.txt](https://cryptocoder.org/llms.txt)
 
@@ -11,7 +11,7 @@ Maintained by **[cryptocoder](https://cryptocoder.org)** | [Interactive Director
 ```text
 crypto-puzzles/
 ├── catalog/
-│   ├── INDEX.md                      # Full 56-puzzle directory (20 Live Open, 22 Solved, 14 Watch/Dead-End)
+│   ├── INDEX.md                      # Full 70-puzzle directory (31 Live Open, 22 Solved, 17 Watch/Dead-End)
 │   └── puzzles.json                  # Machine-readable JSON dataset for agents and scripts
 ├── shared/
 │   ├── crypto_common.cuh             # Shared CUDA crypto primitives (SHA-256/512, MD5, RIPEMD-160, AES-256, PBKDF2, secp256k1)
