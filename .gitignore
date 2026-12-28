@@ -8,3 +8,4 @@ gsmg_gpu
 p2g_aes_gpu
 blm_bip39_gpu
 arweave_tiamat_gpu
+tools/arm64-bsgs/arm64-bsgs

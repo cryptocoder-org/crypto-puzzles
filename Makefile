@@ -6,12 +6,19 @@ CFLAGS := -O3 -arch=$(ARCH) -Ishared
 
 BIN_DIR := bin
 
-.PHONY: all selftest clean gsmg p2g blm arweave
+.PHONY: all selftest clean gsmg p2g blm arweave arm64-bsgs selftest-arm64
 
 all: gsmg p2g blm arweave
 
 $(BIN_DIR):
 	mkdir -p $(BIN_DIR)
+
+arm64-bsgs: $(BIN_DIR)
+	$(MAKE) -C tools/arm64-bsgs
+	cp tools/arm64-bsgs/arm64-bsgs $(BIN_DIR)/arm64-bsgs
+
+selftest-arm64: arm64-bsgs
+	./$(BIN_DIR)/arm64-bsgs --selftest
 
 gsmg: $(BIN_DIR)
 	$(NVCC) $(CFLAGS) -maxrregcount=128 -o $(BIN_DIR)/gsmg_gpu work/gsmg-1.256-btc/gsmg_zero_blindspot_gpu.cu

@@ -18,6 +18,8 @@ crypto-puzzles/
 │   └── bip39_english.txt             # Standard 2048-word BIP-39 English wordlist
 ├── scripts/
 │   └── check_escrows.py              # Zero-dependency live on-chain balance checker (BTC / ETH / LTC / AR)
+├── tools/
+│   └── arm64-bsgs/                   # Native Apple Silicon (ARM64) secp256k1 BSGS + split-pos WIF solver (MIT)
 └── work/                             # Our own research, verified solves, and certified CUDA GPU engines
     ├── arweave-puzzle-9/             # SOLVED: exact secp256k1 verifier + 4 unpublished draft wallets + evidence plates
     ├── arweave-puzzle-3-and-10/      # LIVE 1,000 AR + 500 AR: Tiamat CryptoJS CUDA engine (32.05M + 490.5k sweeps)
@@ -72,6 +74,16 @@ Every CUDA engine ships with a mandatory `--selftest` canary gate that verifies 
 make all ARCH=sm_89
 make selftest ARCH=sm_89
 ```
+
+### 4. Build & Certify the Native Apple Silicon (ARM64) `secp256k1` BSGS Engine
+When a puzzle exposes its public key, run our zero-OpenSSL ARM64 Baby-Step Giant-Step + split-position WIF solver locally (48.2 M EC-ops/sec on Apple M5, `+/- 2^48` in 0.70s, 8-slot WIFs in 1.36s):
+
+```bash
+make selftest-arm64
+./bin/arm64-bsgs --bench
+```
+
+See [`tools/arm64-bsgs/README.md`](./tools/arm64-bsgs/README.md) for interval, stride, and Base58Check WIF recovery examples.
 
 Need on-demand 1x to 8x RTX 4090 rigs for short CUDA bursts? See our practical guide: [Spinning Up On-Demand GPUs Inside AI Agent Sessions with the Vast.ai Python SDK](https://cryptocoder.org/blog/on-demand-gpus-in-ai-agent-sessions-vastai/).
 
