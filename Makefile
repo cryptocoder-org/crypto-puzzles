@@ -15,6 +15,7 @@ $(BIN_DIR):
 
 arm64-bsgs: $(BIN_DIR)
 	$(MAKE) -C tools/arm64-bsgs
+	rm -f $(BIN_DIR)/arm64-bsgs
 	cp tools/arm64-bsgs/arm64-bsgs $(BIN_DIR)/arm64-bsgs
 
 selftest-arm64: arm64-bsgs
