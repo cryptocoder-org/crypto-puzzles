@@ -1,10 +1,10 @@
 # Complete Crypto Puzzles Catalog (70 Tracked)
 
-Last verified: **2026-12-28** | Interactive filterable version: [cryptocoder.org/puzzles/directory](https://cryptocoder.org/puzzles/directory/) | Machine-readable JSON: [`puzzles.json`](./puzzles.json)
+Last verified: **2026-12-29** | Interactive filterable version: [cryptocoder.org/puzzles/directory](https://cryptocoder.org/puzzles/directory/) | Machine-readable JSON: [`puzzles.json`](./puzzles.json)
 
 Community catalog baseline cross-referenced with [`floflo777/open-crypto-puzzles`](https://github.com/floflo777/open-crypto-puzzles), Bitcointalk, and primary on-chain explorers, extended with our own verified solves, triage audits, and CUDA sweep ledgers in [`../work/`](../work/).
 
-## Live Open Bounties (31)
+## Live Open Bounties (30)
 
 | Puzzle | Chain | Prize | Escrow / Explorer | Our Work / Dossier |
 |---|---|---|---|---|
@@ -14,7 +14,6 @@ Community catalog baseline cross-referenced with [`floflo777/open-crypto-puzzles
 | [Arweave Puzzle #11](https://twitter.com/arweavep/status/1252961944807641090) | `ethereum` | **1 ETH** | [`0xFF2142E9...6B9F17`](https://etherscan.io/address/0xFF2142E98E09b5344994F9bEB9C56C95506B9F17) | [Dossier](https://cryptocoder.org/blog/arweave-puzzle-11-forensic-dossier/) |
 | [Arweave Puzzle #3](https://twitter.com/arweavep/status/1132936723162378240) | `arweave` | **1,000.2 AR** | [`wHP6OPG5GM...65Tx_0`](https://viewblock.io/arweave/address/wHP6OPG5GMF5dedo_CD8AAy6x8La-gfI5b5pk65Tx_0) | [Dossier](https://cryptocoder.org/blog/arweave-puzzle-3-forensic-dossier/) |
 | [Arweave Puzzle #10](https://arweave.net/1fLPMP_smP6ipdIYbYUAZtFPwO4crdYr4kMVf5uTivg) | `arweave` | **500.02 AR + 14.434 AO** | [`bkjJGw3NLx...WdB-Rs`](https://viewblock.io/arweave/address/bkjJGw3NLxs8OAyRxgTL-QFpiB3lBJqZ76kDhWdB-Rs) | [Dossier](https://cryptocoder.org/blog/arweave-puzzle-10-forensic-dossier/) |
-| [Path to Greatness: Treasure Hunt](https://reddit.com/r/ARG/comments/orgh1k/i_made_a_treasure_hunt_with_a_crypto_prize/) | `litecoin` | **3.0261 LTC** | [`LUtL7qnm3g...TVmTmS`](https://litecoinspace.org/address/LUtL7qnm3gzxKjHcfVLSjydqhhinTVmTmS) | [Dossier](https://cryptocoder.org/blog/path-to-greatness-litecoin-puzzle-dossier/) |
 | [kTimesG: Phy Challenge](https://bitcointalk.org/index.php?topic=5584952.0) | `bitcoin` | **0.008 BTC** | [`bc1qrpn28q...57nm9p`](https://mempool.space/address/bc1qrpn28qa82uyjg37dvsz3w7wpm3kpdea957nm9p) | [Public Audit](../work/phy-challenge-ktimesg/) |
 | [Ballet / Bobby Lee: Take Bobby's Bitcoin](https://x.com/bobbyclee/status/1289004702122643456) | `bitcoin` | **2.000074 BTC** | [`1JxWyNrkgY...tRGP5m`](https://mempool.space/address/1JxWyNrkgYvgsHu8hVQZqTXEB9RftRGP5m) | - |
 | [Bitaps Shamir Secret Sharing Challenge](https://web.archive.org/web/20230328022959/https://bitaps.com/mnemonic/challenge) | `bitcoin` | **1.0002 BTC** | [`bc1qyjwa0t...n85lh6`](https://mempool.space/address/bc1qyjwa0tf0en4x09magpuwmt2smpsrlaxwn85lh6) | - |
@@ -40,10 +39,11 @@ Community catalog baseline cross-referenced with [`floflo777/open-crypto-puzzles
 | [Alexandre Cacatal: The Last Backup](https://bitcoinpuzzles.io/en/puzzles/143) | `bitcoin` | **10,000 sats** | [`1LATz4tnX6...TjBGtt`](https://mempool.space/address/1LATz4tnX6DSBPqkZEV7NSGvHEMLTjBGtt) | - |
 | [Pindar Van Arman: cryptoArtGAN Act 1 Puzzle](https://bitgans.com/news/cryptoartgans) | `ethereum` | **1 NFT** | [`0x18f87ec9...ae478d`](https://etherscan.io/address/0x18f87ec9c527aba1db44f715456bf28b0dae478d) | - |
 
-## Solved Bounties & Post-Mortems (22)
+## Solved Bounties & Post-Mortems (23)
 
 | Puzzle | Chain | Prize | Escrow / Explorer | Our Work / Dossier |
 |---|---|---|---|---|
+| [Path to Greatness: Treasure Hunt](https://reddit.com/r/ARG/comments/orgh1k/i_made_a_treasure_hunt_with_a_crypto_prize/) | `litecoin` | **3.0261 LTC** | [`5cd40c1c...48297a`](https://litecoinspace.org/tx/5cd40c1cd776ab84aadd922d5339c73a22af7efd649c7174824f0d838e48297a) | [Dossier & Sweep Receipt](https://cryptocoder.org/blog/path-to-greatness-litecoin-puzzle-dossier/) |
 | [RushWallet Contest #30](http://web.archive.org/web/20150208174448/https://rushwallet.com/js/contest.js) | `bitcoin` | **0.01 BTC** | [`13Q8hJqagt...SsYxyj`](https://mempool.space/address/13Q8hJqagtd77ojTJcEZPjTz2sBFSsYxyj) | - |
 | [Guntis Vitolins: 10 ETH Challenge](https://www.youtube.com/watch?v=w4mpiuBP_aY) | `ethereum` | **8.6125 ETH** | [`0x9C2F44EF...140CaF`](https://etherscan.io/address/0x9C2F44EFAd0c1E852a09dF9939e6DaF061140CaF) | [Dossier](https://cryptocoder.org/blog/guntis-vitolins-10-eth-challenge-solved/) |
 | [Arweave Puzzle #9 (Five Parrots)](https://arweave.net/1--NRFY3naNwTlxBSRjzDPNUq-Cn1yLG2RmgGHZem9c) | `ethereum` | **100 DAI** | [`0x6f85D220...9c3831`](https://etherscan.io/address/0x6f85D220C70abB69a1205B96b566c1eD5d9c3831) | [Dossier](https://cryptocoder.org/blog/solving-arweave-puzzle-9/) |

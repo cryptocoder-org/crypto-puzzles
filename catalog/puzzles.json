@@ -1,7 +1,7 @@
 {
   "source": "https://cryptocoder.org/puzzles/directory/",
   "repository": "https://github.com/cryptocoder-org/crypto-puzzles",
-  "lastVerified": "2026-12-28",
+  "lastVerified": "2026-12-29",
   "count": 70,
   "puzzles": [
     {
@@ -106,12 +106,12 @@
       "chain": "litecoin",
       "prize": "3.0261 LTC",
       "usdEstimate": 163,
-      "status": "open",
+      "status": "solved",
       "workedOn": true,
       "author": "Justin Patterson",
       "escrow": "LUtL7qnm3gzxKjHcfVLSjydqhhinTVmTmS",
-      "explorer": "https://litecoinspace.org/address/LUtL7qnm3gzxKjHcfVLSjydqhhinTVmTmS",
-      "summary": "625.0B certified AES-256-CBC checks, Unity torch km proof, Black Sails / Starz, (0,0) scroll overlay, and Stanza 2 comma discovery.",
+      "explorer": "https://litecoinspace.org/tx/5cd40c1cd776ab84aadd922d5339c73a22af7efd649c7174824f0d838e48297a",
+      "summary": "SOLVED / CLAIMED 2026-12-28 (block 3,237,688, tx 5cd40c1c...): all 3.02608794 LTC swept to ltc1qk6wym... (uncompressed pubkey revealed; winning answers still unpublished). Dossier records full sweep forensics + 627.9B certified AES-256-CBC checks and Unity proofs.",
       "articleHref": "/blog/path-to-greatness-litecoin-puzzle-dossier/",
       "sourceUrl": "https://reddit.com/r/ARG/comments/orgh1k/i_made_a_treasure_hunt_with_a_crypto_prize/",
       "dossierUrl": "https://cryptocoder.org/blog/path-to-greatness-litecoin-puzzle-dossier/"

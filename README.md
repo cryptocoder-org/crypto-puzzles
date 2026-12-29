@@ -11,7 +11,7 @@ Maintained by **[cryptocoder](https://cryptocoder.org)** | [Interactive Director
 ```text
 crypto-puzzles/
 ├── catalog/
-│   ├── INDEX.md                      # Full 70-puzzle directory (31 Live Open, 22 Solved, 17 Watch/Dead-End)
+│   ├── INDEX.md                      # Full 70-puzzle directory (30 Live Open, 23 Solved, 17 Watch/Dead-End)
 │   └── puzzles.json                  # Machine-readable JSON dataset for agents and scripts
 ├── shared/
 │   ├── crypto_common.cuh             # Shared CUDA crypto primitives (SHA-256/512, MD5, RIPEMD-160, AES-256, PBKDF2, secp256k1)
@@ -25,7 +25,7 @@ crypto-puzzles/
     ├── arweave-puzzle-3-and-10/      # LIVE 1,000 AR + 500 AR: Tiamat CryptoJS CUDA engine (32.05M + 490.5k sweeps)
     ├── arweave-puzzle-11/            # LIVE 1.0 ETH: reproducible PNG/chunk/alpha forensic audit (public measurements only)
     ├── gsmg-1.256-btc/               # LIVE 1.256 BTC: zero-blind-spot multi-target EvpKDF AES-256-CBC CUDA engine
-    ├── path-to-greatness-ltc/        # LIVE 3.026 LTC: PKCS7 8x0x08 AES-256-CBC CUDA engine (625B checks)
+    ├── path-to-greatness-ltc/        # SOLVED DEC 2026: PKCS7 8x0x08 AES-256-CBC CUDA engine (627.9B checks) + sweep receipt
     ├── phy-challenge-ktimesg/        # LIVE 0.008 BTC: public BIP-137 / PNG / 136-post claim audit (public facts only)
     ├── blm-0.2-btc/                  # LIVE 0.201 BTC: 2-stage zero-warp-divergence BIP-39 12-word CUDA engine
     ├── guntis-10-eth-metamask/       # SOLVED DEC 2026: on-chain sweep receipt and Wayback metadata post-mortem
@@ -41,7 +41,7 @@ crypto-puzzles/
 | [`work/arweave-puzzle-9/`](./work/arweave-puzzle-9/) | Arweave Puzzle #9 (100 DAI) | **SOLVED** | Pure-Python `verify_puzzle9.py` (all 5 wallets) | [Read Walkthrough](https://cryptocoder.org/blog/solving-arweave-puzzle-9/) |
 | [`work/gsmg-1.256-btc/`](./work/gsmg-1.256-btc/) | GSMG.io Matrix Puzzle | **LIVE 1.256 BTC** | `gsmg_zero_blindspot_gpu.cu` (`--selftest`) | [Read Dossier](https://cryptocoder.org/blog/gsmg-io-bitcoin-puzzle-forensic-dossier/) |
 | [`work/blm-0.2-btc/`](./work/blm-0.2-btc/) | BLM: Brave New World | **LIVE 0.201 BTC** | `blm_bip39_gpu.cu` (`--selftest`) | [Read Dossier](https://cryptocoder.org/blog/blm-and-open-crypto-puzzles/) |
-| [`work/path-to-greatness-ltc/`](./work/path-to-greatness-ltc/) | Path to Greatness | **LIVE 3.026 LTC** | `p2g_aes_gpu.cu` (`--selftest`) | [Read Dossier](https://cryptocoder.org/blog/path-to-greatness-litecoin-puzzle-dossier/) |
+| [`work/path-to-greatness-ltc/`](./work/path-to-greatness-ltc/) | Path to Greatness | **SOLVED DEC 2026** | `p2g_aes_gpu.cu` (`--selftest`) + sweep receipt | [Read Dossier](https://cryptocoder.org/blog/path-to-greatness-litecoin-puzzle-dossier/) |
 | [`work/arweave-puzzle-3-and-10/`](./work/arweave-puzzle-3-and-10/) | Arweave #3 & #10 | **LIVE 1,000 + 500 AR** | `arweave_tiamat_gpu.cu` (`--selftest`) | [AR #3](https://cryptocoder.org/blog/arweave-puzzle-3-forensic-dossier/) / [AR #10](https://cryptocoder.org/blog/arweave-puzzle-10-forensic-dossier/) |
 | [`work/arweave-puzzle-11/`](./work/arweave-puzzle-11/) | Arweave Puzzle #11 | **LIVE 1.0 ETH** | `verify_png_forensics.py` (public metrics only) | [Read Dossier](https://cryptocoder.org/blog/arweave-puzzle-11-forensic-dossier/) |
 | [`work/phy-challenge-ktimesg/`](./work/phy-challenge-ktimesg/) | kTimesG: Phy Challenge | **LIVE 0.008 BTC** | `verify_phy_public.py` (public claims & BIP-137 audit) | [Public Audit](./work/phy-challenge-ktimesg/) |

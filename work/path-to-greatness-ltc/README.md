@@ -1,7 +1,7 @@
 # Path to Greatness (3.026 LTC) - Ultra-Fast CUDA AES-256-CBC Sweeper
 
-**Status:** LIVE (`3.0261 LTC` at [`LUtL7qnm3gzxKjHcfVLSjydqhhinTVmTmS`](https://litecoinspace.org/address/LUtL7qnm3gzxKjHcfVLSjydqhhinTVmTmS))  
-**Full Forensic Dossier:** [cryptocoder.org/blog/path-to-greatness-litecoin-puzzle-dossier](https://cryptocoder.org/blog/path-to-greatness-litecoin-puzzle-dossier/)
+**Status:** **SOLVED / CLAIMED DEC 28, 2026** (`0.00000000 LTC` remaining at [`LUtL7qnm3gzxKjHcfVLSjydqhhinTVmTmS`](https://litecoinspace.org/address/LUtL7qnm3gzxKjHcfVLSjydqhhinTVmTmS); all `3.02608794 LTC` swept in Litecoin block `3,237,688` at `2026-12-28 06:32:44 UTC`, TX [`5cd40c1c...48297a`](https://litecoinspace.org/tx/5cd40c1cd776ab84aadd922d5339c73a22af7efd649c7174824f0d838e48297a) -> `ltc1qk6wymddha3pqk4e0fsgl5n379n9wqe6qw8r2am`, uncompressed pubkey `04372d0c...`; winning answers still unpublished)  
+**Full Forensic Dossier & Sweep Analysis:** [cryptocoder.org/blog/path-to-greatness-litecoin-puzzle-dossier](https://cryptocoder.org/blog/path-to-greatness-litecoin-puzzle-dossier/)
 
 ## Cryptographic Oracle (`p2g_aes_gpu.cu`)
 
@@ -14,8 +14,8 @@ Three dedicated GPU kernels are included:
 
 ## Audited Campaign Totals
 
-- **625.0 billion certified AES-256-CBC checks** across Segments 1-4 on multi-GPU RTX 4090 bursts.
-- Documented Unity torch km proof, *Black Sails* / Starz clues, `(0,0)` scroll overlay, and Stanza 2 comma discovery.
+- **627.9 billion certified AES-256-CBC checks** across Segments 1-4 on multi-GPU RTX 4090 bursts + local Apple Silicon Seg 2 strike.
+- Documented Unity torch km proof, *Black Sails* / Starz clues, `(0,0)` scroll overlay, Stanza 2 comma discovery, and December 28, 2026 on-chain sweep forensics.
 
 ## Build & Run
 
