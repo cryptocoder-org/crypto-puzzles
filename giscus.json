@@ -1,0 +1,10 @@
+{
+  "origins": [
+    "https://cryptocoder.org",
+    "https://www.cryptocoder.org"
+  ],
+  "originsRegex": [
+    "^https://([a-z0-9-]+\\.)?cryptocoder\\.pages\\.dev$"
+  ],
+  "defaultCommentOrder": "oldest"
+}
